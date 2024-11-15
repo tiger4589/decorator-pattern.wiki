@@ -41,7 +41,7 @@ You might be asking, why did we go through an abstract class? Can we skip it? Th
 
 # Pragmatic example using the decorator pattern
 
-Since I like to learn by doing, and I prefer to see stuff working in front of me, we'll take an example on how to use the decorator by assuming that while working at AllPhi, we were tasked to write the back office application that would allow management to post news on the intranet easily.
+Since I like to learn by doing, and I prefer to see stuff working in front of me, we'll take an example on how to use the decorator by assuming that, while working at AllPhi, we were tasked to write the back office application that would allow management to post news on the intranet easily.
 
 ## Our First Implementation
 
@@ -115,6 +115,8 @@ public abstract class BaseNewsBroadcasterDecorator : INewsBroadcaster
     }
 }
 ```
+
+You can see how we have defined our base decorator, that will wrap the existing component.  
 
 Then we proceed by creating the concrete decorators for both `Facebook` and `LinkedIn`:
 
