@@ -34,6 +34,11 @@ Let's take a look at the conceptual structure of the decorator pattern:
 * The concrete decorators extends the default behavior and delegates the job to the wrapped decorator.
 * The caller can wrap the component with different decorators at runtime.
 
+### Why do we use the abstract class?
+
+You might be asking, why did we go through an abstract class? Can we skip it? The answer is simple: yes, but better not. The abstract class is defining how your decorators should minimally behave, and it reduces the repetition of creating the wrapped field inside each and everyone of your decorators.
+
+
 # Pragmatic example using the decorator pattern
 
 Since I like to learn by doing, and I prefer to see stuff working in front of me, we'll take an example on how to use the decorator by assuming that while working at AllPhi, we were tasked to write the back office application that would allow management to post news on the intranet easily.
@@ -61,10 +66,34 @@ public class IntranetNewsBroadcaster : INewsBroadcaster
 ```
 
 A simple interface implemented by a concrete component, which can be injected directly into our services.
+For example:
+
+```csharp
+var serviceProvider = BuildServiceProvider();
+var newsBroadcaster = serviceProvider.GetRequiredService<INewsBroadcaster>();
+await newsBroadcaster.Broadcast(new News
+{
+    Content = "Pretend this is a long content, please, pretty please?",
+    Title = "AllPhi's upcoming Lightning talk"
+});
+
+static IServiceProvider BuildServiceProvider()
+{
+    var collection = new ServiceCollection();
+
+    collection.AddTransient<INewsBroadcaster, IntranetNewsBroadcaster>();
+
+    return collection.BuildServiceProvider();
+}
+```
+
+Result:
+
+> News published on intranet. Title: AllPhi's upcoming Lightning talk, Content: Pretend this is a long content, please, pretty please?
 
 ## Extra tasks
 
-After the rise of the social media, we were tasked to extend the behavior of news broadcasting to include both `LinkedIn` and `Facebook`.
+After the rise of the social media, we were tasked to extend the behavior of news broadcasting to include the ability to publish the news on `LinkedIn` and `Facebook`.
 
 To keep the code clean, and to follow the coding principles, we decide to implement the extra tasks using the decorator pattern.
 
@@ -87,7 +116,7 @@ public abstract class BaseNewsBroadcasterDecorator : INewsBroadcaster
 }
 ```
 
-Then we proceed by created the concrete decorators for both `Facebook` and `LinkedIn`:
+Then we proceed by creating the concrete decorators for both `Facebook` and `LinkedIn`:
 
 ```csharp
 public class LinkedInNewsBroadcasterDecorator : BaseNewsBroadcasterDecorator
@@ -125,13 +154,71 @@ public class FacebookNewsBroadcasterDecorator : BaseNewsBroadcasterDecorator
 }
 ```
 
-As you can see above, we didn't need to touch or modify our previously created interface and intranet publisher, all we had to do is create new classes, as decorators, and wrap the same interface inside each one of them.
+As you can see above, we didn't need to touch or modify our previously created interface and intranet publisher, all we had to do is create new classes, as decorators, and wrap the same interface inside each one of them. On top of that, each decorator can have his own behavior, without impacting other decorators.
 
-### Why do we use the abstract class?
+## How to change our service provider registration?
 
-You might be asking, why did we go through an abstract class? Can we skip it? The answer is simple: yes, but better not. The abstract class is defining how your decorators should minimally behave, and it reduces the repetition of creating the wrapped field inside each and everyone of your decorators.
+Now that we created the decorators, we need to register them correctly.
+One of the ways to do this is using anonymous function during the registration process, and our new service provider builder will look like this:
+
+```csharp
+static IServiceProvider BuildServiceProvider()
+{
+    return new ServiceCollection()
+    .AddTransient<INewsBroadcaster>((_) => new LinkedInNewsBroadcasterDecorator(new FacebookNewsBroadcasterDecorator(new IntranetNewsBroadcaster())))
+    .BuildServiceProvider();
+}
+```
+
+This doesn't look very nice but it's usable.  
+I suggest using [Scrutor Library](https://github.com/khellang/Scrutor) which allows you to use a `.Decorate<>` extension method, that looks like this:
+
+```csharp
+static IServiceProvider BuildServiceProvider()
+{
+    return new ServiceCollection()
+    .AddTransient<INewsBroadcaster, IntranetNewsBroadcaster>() //start by the concrete component
+    .Decorate<INewsBroadcaster, FacebookNewsBroadcasterDecorator>() //decorate your interface with the concrete decorators
+    .Decorate<INewsBroadcaster, LinkedInNewsBroadcasterDecorator>() 
+    .BuildServiceProvider();
+}
+```
+
+This looks a little cleaner, and it will be easier to edit later on in case you need to swap the order of execution or remove one of the decorators.
+
+Running our app now provides us with the follow result:
+
+> News published to LinkedIn: AllPhi's upcoming Lightning talk  
+> Pretend this is a long content, please, pretty please?  
+> Posted to facebook: AllPhi's upcoming Lightning talk  
+> Pretend this is a long content, please, pretty please?  
+> News published on intranet. Title: AllPhi's upcoming Lightning talk, Content: Pretend this is a long content, please, pretty please?
 
 
+### Runtime decorations
+
+One of the advantages of the decorator is the ability to add or remove decorators at runtime.  
+This is achieved by either combining multiple patterns to create your `INewsBroadcaster` explicitly depending on the input, or probably by encapsulating some logic within the decorator itself to skip its own behavior without affecting other decorators behavior, nor the concrete component behavior.
+
+# Final Thoughts
+
+## Advantages
+
+* Extend behaviors without much troubles, and without affecting previous behaviors.
+* Dynamically add or remove decorators during runtime.
+* Applies Single Responsibility Principle.
+* Applies Open-Closed Principle.
+* Doesn't break the code that uses the decorated type. 
+* It has a clear structured design.
+
+## Disadvantages
+
+* It can become complex with increased number of decorators, whether to follow the order of execution (if needed), or navigating the codebase to debug.
+* Without a proper library, the current way of configuring the wrapper stack can become pretty ugly.
 
 
+***
 
+There it is, all what you need to know about the decorator pattern.
+
+The demo code could be found [here](https://github.com/tiger4589/decorator-pattern).
