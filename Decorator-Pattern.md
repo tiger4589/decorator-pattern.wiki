@@ -1,47 +1,46 @@
-One of the biggest challenges in our daily job is how to keep our code clean, easy to read, easily extendable, and understandable. 
-It's a hard task, but it becomes easier following design patterns. 
+One of the biggest challenges in our daily job is keeping our code clean, easy to read, extendable, and understandable. It's a difficult task, but it becomes easier when following design patterns. 
 
-In software development, design patterns are concepts that define how to write the code. They date back to as early as the 70s. The design patterns can be divided in at least 4 different categories:
+In software development, design patterns are concepts that define how to write code. They date back to as early as the 1970s. Design patterns can be divided into at least four different categories:
 
 * Creational patterns
 * Structural patterns
 * Behavioral patterns
 * Concurrency patterns
 
-Today's specific topic is about the **decorator pattern**, which is one of the structural design patterns. Let's take a closer look together.
+Today's specific topic is the **decorator pattern**, which is one of the structural design patterns. Let's take a closer look together.
 
 # What is a Decorator Design Pattern?
 
-The decorator pattern allows you to add new behavior to existing objects, extending their functionalities, without touching or affecting the behavior of other objects of the same type. It's done by creating a set of **decorator** classes to wrap concrete components. It follows the open/closed principle, as well as the single responsibility principle.
+The decorator pattern allows you to add new behavior to existing objects, extending their functionalities, without affecting the behavior of other objects of the same type. It's done by creating a set of **decorator** classes to wrap concrete components. This pattern follows the open-closed principle and the single responsibility principle.
 
 # Analogy
 
-Before we dive in technically, let's take a step back and find a good example on what could resemble to the decorator pattern.
+Before diving into the technical details, let's use an analogy to illustrate the decorator pattern.
 
-Consider yourself going out in a cold day, and since you're cold, you'll put on a sweater to keep you warm. However, when you step outside, you feel even colder, so you wrap yourself with a jacket. Later on, the cold hits you harder, and you'll wrap yourself with an additional scarf. 
+Consider going out on a cold day. To stay warm, you put on a sweater. When you step outside, you feel even colder, so you add a jacket. Later, you wrap yourself with a scarf for extra warmth.
 
-The sweater, the jacket, and the scarf are decorating you and extending your behavior, however, they aren't part of you, and they are easily added or removed, without affecting each others. 
+The sweater, jacket, and scarf are decorating you and extending your behavior, but they aren't part of you. They can be easily added or removed without affecting each other.
 
 # Concept
 
-Let's take a look at the conceptual structure of the decorator pattern:
+Here's a conceptual structure of the decorator pattern:
 
 ![decorator diagram](https://github.com/user-attachments/assets/97690b4b-4d60-4835-9093-053b9a48e37d)
 
-* The interface is the entry point for the caller.
-* The concrete component defines the default behavior of the interface, which can be extended by the decorators.
-* The abstract class is the base decorator, it will contains the wrapped interface. It helps make the code cleaner with less repetitive declarations.
-* The concrete decorators extends the default behavior and delegates the job to the wrapped decorator.
+* IInterface: The entry point for the caller.
+* Concrete Component: Defines the default behavior of the interface, which can be extended by the decorators.
+* Abstract Decorator: The base decorator that contains the wrapped interface. It helps make the code cleaner with fewer repetitive declarations.
+* Concrete decorator: Extends the default behavior and delegate the job to the wrapped decorator.
 * The caller can wrap the component with different decorators at runtime.
 
-### Why do we use the abstract class?
+### Why use the abstract class?
 
-You might be asking, why did we go through an abstract class? Can we skip it? The answer is simple: yes, but better not. The abstract class is defining how your decorators should minimally behave, and it reduces the repetition of creating the wrapped field inside each and everyone of your decorators.
+You might be asking, why use an abstract class? Can we skip it? The answer is simple: yes, but it's better not to. The abstract class defines how your decorators should minimally behave and reduces the repetition of creating the wrapped field inside each of your decorators.
 
 
 # Pragmatic example using the decorator pattern
 
-Since I like to learn by doing, and I prefer to see stuff working in front of me, we'll take an example on how to use the decorator by assuming that, while working at AllPhi, we were tasked to write the back office application that would allow management to post news on the intranet easily.
+Since I like to learn by doing and prefer to see things working, let's take an example of using the decorator pattern. Assume that while working at AllPhi, we were tasked with writing a back office application that would allow management to post news on the intranet easily.
 
 ## Our First Implementation
 
@@ -93,11 +92,11 @@ Result:
 
 ## Extra tasks
 
-After the rise of the social media, we were tasked to extend the behavior of news broadcasting to include the ability to publish the news on `LinkedIn` and `Facebook`.
+With the rise of the social media, we were tasked with extending the behavior of news broadcasting to include publishing news on `LinkedIn` and `Facebook`.
 
-To keep the code clean, and to follow the coding principles, we decide to implement the extra tasks using the decorator pattern.
+To keep the code clean and follow coding principles, we decide to implement the extra tasks using the **decorator pattern**.
 
-We first start by declaring the abstract decorator:
+First, we declare the abstract decorator:
 
 ```csharp
 public abstract class BaseNewsBroadcasterDecorator : INewsBroadcaster
@@ -116,9 +115,9 @@ public abstract class BaseNewsBroadcasterDecorator : INewsBroadcaster
 }
 ```
 
-You can see how we have defined our base decorator, that will wrap the existing component.  
+This defines our base decorator that wraps the existing component.  
 
-Then we proceed by creating the concrete decorators for both `Facebook` and `LinkedIn`:
+Next, we create the concrete decorators for both `Facebook` and `LinkedIn`:
 
 ```csharp
 public class LinkedInNewsBroadcasterDecorator : BaseNewsBroadcasterDecorator
@@ -156,12 +155,11 @@ public class FacebookNewsBroadcasterDecorator : BaseNewsBroadcasterDecorator
 }
 ```
 
-As you can see above, we didn't need to touch or modify our previously created interface and intranet publisher, all we had to do is create new classes, as decorators, and wrap the same interface inside each one of them. On top of that, each decorator can have his own behavior, without impacting other decorators.
+As you can see above, we didn't need to touch or modify our previously created interface and intranet publisher. All we had to do was create new classes as decorators and wrap the same interface inside each one of them. Each decorator can have his own behavior without impacting other decorators.
 
 ## How to change our service provider registration?
 
-Now that we created the decorators, we need to register them correctly.
-One of the ways to do this is using anonymous function during the registration process, and our new service provider builder will look like this:
+Now that we've created the decorators, we need to register them correctly. One way to do this is by using anonymous functions during the registration process. Our new service provider builder will look like this:
 
 ```csharp
 static IServiceProvider BuildServiceProvider()
@@ -186,7 +184,7 @@ static IServiceProvider BuildServiceProvider()
 }
 ```
 
-This looks a little cleaner, and it will be easier to edit later on in case you need to swap the order of execution or remove one of the decorators.
+This looks cleaner and will be easier to edit later if you need to swap the order of execution or remove one of the decorators.
 
 Running our app now provides us with the follow result:
 
@@ -199,28 +197,28 @@ Running our app now provides us with the follow result:
 
 ### Runtime decorations
 
-One of the advantages of the decorator is the ability to add or remove decorators at runtime.  
-This is achieved by either combining multiple patterns to create your `INewsBroadcaster` explicitly depending on the input, or probably by encapsulating some logic within the decorator itself to skip its own behavior without affecting other decorators behavior, nor the concrete component behavior.
+One of the advantages of the decorator pattern is the ability to add or remove decorators at runtime.  
+This can be achieved by either combining multiple patterns to create your `INewsBroadcaster` explicitly depending on the input, or by encapsulating some logic within the decorator itself to skip its own behavior without affecting other decorators or the concrete component behavior.
 
 # Final Thoughts
 
 ## Advantages
 
-* Extend behaviors without much troubles, and without affecting previous behaviors.
+* Extend behaviors without much trouble and without affecting previous behaviors.
 * Dynamically add or remove decorators during runtime.
-* Applies Single Responsibility Principle.
-* Applies Open-Closed Principle.
-* Doesn't break the code that uses the decorated type. 
+* Applies the Single Responsibility Principle.
+* Applies the Open-Closed Principle.
+* Doesn't break the code that already uses the decorated type. 
 * It has a clear structured design.
 
 ## Disadvantages
 
-* It can become complex with increased number of decorators, whether to follow the order of execution (if needed), or navigating the codebase to debug.
-* Without a proper library, the current way of configuring the wrapper stack can become pretty ugly.
+* It can become complex with an increased number of decorators, whether to follow the order of execution (if needed), or navigating the codebase to debug.
+* Without a proper library, the current way of configuring the wrapper stack can become quite messy.
 
 
 ***
 
-There it is, all what you need to know about the decorator pattern.
+There you have it—everything you need to know about the decorator pattern.
 
-The demo code could be found [here](https://github.com/tiger4589/decorator-pattern).
+The demo code can be found [here](https://github.com/tiger4589/decorator-pattern).
