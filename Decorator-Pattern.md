@@ -11,7 +11,7 @@ Today's specific topic is the **decorator pattern**, which is one of the structu
 
 # What is a Decorator Design Pattern?
 
-The decorator pattern allows you to add new behavior to existing objects, extending their functionalities, without affecting the behavior of other objects of the same type. It's done by creating a set of **decorator** classes to wrap concrete components. This pattern follows the open-closed principle and the single responsibility principle.
+The decorator pattern allows you to add new behavior to existing objects, extending their functionalities without affecting the behavior of other objects of the same type. It's done by creating a set of **decorator** classes to wrap the concrete component. This pattern follows the open-closed principle and the single responsibility principle.
 
 # Analogy
 
@@ -40,7 +40,7 @@ You might be asking, why use an abstract class? Can we skip it? The answer is si
 
 # Pragmatic example using the decorator pattern
 
-Let's assume that we're creating a logging library. Our first task is to take a message, and log it. For simplicity, we'll be logging to console instead of a file or other sinks.
+Let's assume that we're creating a logging library. Our first task is to take a message and log it. For simplicity, we'll be logging to the console instead of a file or other sinks.
 
 ## Our First Implementation
 
@@ -65,7 +65,7 @@ public class Logger(LoggerConfiguration configuration) : ILogger
 ```
 
 A simple interface implemented by a concrete component, which can be injected directly into our services.  
-Consider we also chose to create an extension to help the user injecting our service without too much hassle:
+Consider we also chose to create an extension to help the user inject our service without too much hassle:
 
 ```csharp
 public static class ServiceCollectionExtensions
@@ -107,7 +107,7 @@ Result:
 
 ## Extra tasks
 
-We then chose to add a timestamp to the log, however, we'd like to keep the configuration in our user's hands, and whether they need a timestamp or not is up to them!
+We then chose to add a timestamp to the log. However, we'd like to keep the configuration in our user's hands, and whether they need a timestamp or not is up to them!
 
 To keep the code clean and follow coding principles, we decide to implement the extra tasks using the **decorator pattern**.
 
@@ -144,14 +144,14 @@ public class TimestampLoggerDecorator(ILogger logger, string dateFormat) : BaseL
 }
 ```
 
-We also update our services extension to decorate our logger in case a date format was provided, but before we do that, let's take a quick look on the two different options we have. We can either directly add our decorator using an anonymous function, like the following:
+We also update our services extension to decorate our logger in case a date format was provided. But before we do that, let's take a quick look on the two different options we have. We can either directly add our decorator using an anonymous function, like the following:
 
 ```csharp
 services.AddSingleton<ILogger>((_) =>
     new TimestampLoggerDecorator(new Logger(configuration), configuration.DateFormat));
 ```
 
-This doesn't look very nice but it's usable. However, if we need to configure our logger during registration in a more clean way, I then suggest using [Scrutor Library](https://github.com/khellang/Scrutor) which allows you to use a `.Decorate<>` extension method, and our new extension looks like this:
+This doesn't look very nice but it's usable. However, it will get messy if we want to decorate our service according to certain criteria. If we need to configure our logger during registration in a cleaner way, I then suggest using [Scrutor Library](https://github.com/khellang/Scrutor), which allows you to use a `.Decorate<>` extension method. Our new extension looks like this:
 
 ```csharp
 public static IServiceCollection AddLogger(this IServiceCollection services, LoggerConfiguration configuration)
@@ -189,9 +189,9 @@ And finally, the new result is:
 
 > [17-11-2024 21:33:28] - Important message here!
 
-You can notice that we didn't touch any of our initial code. Neither the concrete implementation, nor the log call. We only had to extend our configuration model, and change our service builder. 
+You can notice that we didn't touch any of our initial code. Neither the concrete implementation nor the log call. We only had to extend our configuration model, and change our service builder. 
 
-For an additional task, some of our users wanted to have the ability to add a stack trace up to a configured frame number. So let's do it again, let's keep decorating our `ILogger`.
+For an additional task, some of our users wanted to have the ability to add a stack trace up to a configured frame number. So let's do it again - let's keep decorating our `ILogger`.
 
 As before, let's take the same steps:
 
@@ -233,15 +233,15 @@ You can notice that, again, we didn't need to touch any of the previously implem
 Running our app now provides us with the following result:
 
 > [17-11-2024 21:56:14] - Important message here! - Stack Trace:    at AllPhiLogger.Decorators.StackTraceLoggerDecorator.Log(String message)
-   at Program.<Main>$(String[] args)
-   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[TStateMachine](TStateMachine& stateMachine)
-   at Program.<Main>$(String[] args)
-   at Program.<Main>(String[] args)
+>   at Program.<Main>$(String[] args)
+>   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[TStateMachine](TStateMachine& stateMachine)
+>   at Program.<Main>$(String[] args)
+>   at Program.<Main>(String[] args)
 
 
 ### Runtime decorations
 
-One of the advantages of the decorator pattern is the ability to add or remove decorators at runtime. As demonstrated above, the decorators can be added or removed according to a certain configuration, which allows you to dynamically change the behavior of your decorated service dynamically.
+One of the advantages of the decorator pattern is the ability to add or remove decorators at runtime. As demonstrated above, the decorators can be added or removed according to a certain configuration, which allows you to dynamically change the behavior of your decorated service.
 
 # Final Thoughts
 
