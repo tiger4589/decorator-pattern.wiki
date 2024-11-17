@@ -40,165 +40,208 @@ You might be asking, why use an abstract class? Can we skip it? The answer is si
 
 # Pragmatic example using the decorator pattern
 
-Since I like to learn by doing and prefer to see things working, let's take an example of using the decorator pattern. Assume that while working at AllPhi, we were tasked with writing a back office application that would allow management to post news on the intranet easily.
+Let's assume that we're creating a logging library. Our first task is to take a message, and log it. For simplicity, we'll be logging to console instead of a file or other sinks.
 
 ## Our First Implementation
 
 We first start by tackling the task directly.
 
 ```csharp
-public interface INewsBroadcaster
+public interface ILogger
 {
-    Task Broadcast(News news);
+    Task Log(string message);
 }
 ```
 
 ```csharp
-public class IntranetNewsBroadcaster : INewsBroadcaster
+public class Logger(LoggerConfiguration configuration) : ILogger
 {
-    public Task Broadcast(News news)
+    public Task Log(string message)
     {
-        Console.WriteLine($"News published on intranet. Title: {news.Title}, Content: {news.Content}");
+        Console.WriteLine(message);
         return Task.CompletedTask;
     }
 }
 ```
 
-A simple interface implemented by a concrete component, which can be injected directly into our services.
-For example:
+A simple interface implemented by a concrete component, which can be injected directly into our services.  
+Consider we also chose to create an extension to help the user injecting our service without too much hassle:
 
 ```csharp
-var serviceProvider = BuildServiceProvider();
-var newsBroadcaster = serviceProvider.GetRequiredService<INewsBroadcaster>();
-await newsBroadcaster.Broadcast(new News
+public static class ServiceCollectionExtensions
 {
-    Content = "Pretend this is a long content, please, pretty please?",
-    Title = "AllPhi's upcoming Lightning talk"
-});
+    public static IServiceCollection AddLogger(this IServiceCollection services, LoggerConfiguration configuration)
+    {
+        services.AddSingleton<ILogger, Logger>((_) => new Logger(configuration));
+        return services;
+    }
+}
+```
+
+Now, let's test this simple logger:
+
+```csharp
+using AllPhiLogger.Configuration;
+using AllPhiLogger.Core;
+using AllPhiLogger.Extensions;
+using Microsoft.Extensions.DependencyInjection;
+
+var serviceProvider = BuildServiceProvider();
+var logger = serviceProvider.GetRequiredService<ILogger>();
+await logger.Log("Important message here!");
 
 static IServiceProvider BuildServiceProvider()
 {
-    var collection = new ServiceCollection();
-
-    collection.AddTransient<INewsBroadcaster, IntranetNewsBroadcaster>();
-
-    return collection.BuildServiceProvider();
+    return new ServiceCollection()
+        .AddLogger(new LoggerConfiguration
+        {
+            Filename = "placeholder",
+            Path = "path"
+        }).BuildServiceProvider();
 }
 ```
 
 Result:
 
-> News published on intranet. Title: AllPhi's upcoming Lightning talk, Content: Pretend this is a long content, please, pretty please?
+> Important message here!
 
 ## Extra tasks
 
-With the rise of the social media, we were tasked with extending the behavior of news broadcasting to include publishing news on `LinkedIn` and `Facebook`.
+We then chose to add a timestamp to the log, however, we'd like to keep the configuration in our user's hands, and whether they need a timestamp or not is up to them!
 
 To keep the code clean and follow coding principles, we decide to implement the extra tasks using the **decorator pattern**.
 
 First, we declare the abstract decorator:
 
 ```csharp
-public abstract class BaseNewsBroadcasterDecorator : INewsBroadcaster
+public abstract class BaseLoggerDecorator(ILogger logger) : ILogger
 {
-    private readonly INewsBroadcaster _newsBroadcaster;
-
-    protected BaseNewsBroadcasterDecorator(INewsBroadcaster newsBroadcaster)
+    public virtual async Task Log(string message)
     {
-        _newsBroadcaster = newsBroadcaster;
-    }
-
-    public Task Broadcast(News news)
-    {
-        return _newsBroadcaster.Broadcast(news);
+        await logger.Log(message);
     }
 }
 ```
 
 This defines our base decorator that wraps the existing component.  
 
-Next, we create the concrete decorators for both `Facebook` and `LinkedIn`:
+We extend our configuration class to include a date format:
 
 ```csharp
-public class LinkedInNewsBroadcasterDecorator : BaseNewsBroadcasterDecorator
+public string? DateFormat { get; set; }
+```
+
+Next, we create the concrete decorator that will handle the timestamp addition:
+
+```csharp
+public class TimestampLoggerDecorator(ILogger logger, string dateFormat) : BaseLoggerDecorator(logger)
 {
-    public LinkedInNewsBroadcasterDecorator(INewsBroadcaster newsBroadcaster) : base(newsBroadcaster)
+    public override async Task Log(string message)
     {
-    }
-
-    public override Task Broadcast(News news)
-    {
-        //Get LinkedIn credentials
-        //Call their API
-
-        Console.WriteLine($"News published to LinkedIn: {news.Title}\n{news.Content}");
-        return base.Broadcast(news);
+        message = $"[{DateTime.UtcNow.ToString(dateFormat)}] - {message}";
+        await base.Log(message);
     }
 }
 ```
 
+We also update our services extension to decorate our logger in case a date format was provided, but before we do that, let's take a quick look on the two different options we have. We can either directly add our decorator using an anonymous function, like the following:
+
 ```csharp
-public class FacebookNewsBroadcasterDecorator : BaseNewsBroadcasterDecorator
+services.AddSingleton<ILogger>((_) =>
+    new TimestampLoggerDecorator(new Logger(configuration), configuration.DateFormat));
+```
+
+This doesn't look very nice but it's usable. However, if we need to configure our logger during registration in a more clean way, I then suggest using [Scrutor Library](https://github.com/khellang/Scrutor) which allows you to use a `.Decorate<>` extension method, and our new extension looks like this:
+
+```csharp
+public static IServiceCollection AddLogger(this IServiceCollection services, LoggerConfiguration configuration)
 {
-    public FacebookNewsBroadcasterDecorator(INewsBroadcaster newsBroadcaster) : base(newsBroadcaster)
+    services.AddSingleton<ILogger, Logger>((_) => new Logger(configuration));
+
+    if (!string.IsNullOrWhiteSpace(configuration.DateFormat))
     {
+        services.Decorate<ILogger>((inner) =>
+            new TimestampLoggerDecorator(inner, configuration.DateFormat));
     }
 
-    public override Task Broadcast(News news)
-    {
-        //Get Facebook credentials
-        //Call the API
-
-        Console.WriteLine($"Posted to facebook: {news.Title}{Environment.NewLine}{news.Content}");
-        return base.Broadcast(news);
-    }
+    return services;
 }
 ```
 
-As you can see above, we didn't need to touch or modify our previously created interface and intranet publisher. All we had to do was create new classes as decorators and wrap the same interface inside each one of them. Each decorator can have his own behavior without impacting other decorators.
+This gives the user the option to include a date format or not, and we'll decorate our `ILogger` accordingly. Let's give this a test!
 
-## How to change our service provider registration?
-
-Now that we've created the decorators, we need to register them correctly. One way to do this is by using anonymous functions during the registration process. Our new service provider builder will look like this:
-
-```csharp
-static IServiceProvider BuildServiceProvider()
-{
-    return new ServiceCollection()
-    .AddTransient<INewsBroadcaster>((_) => new LinkedInNewsBroadcasterDecorator(new FacebookNewsBroadcasterDecorator(new IntranetNewsBroadcaster())))
-    .BuildServiceProvider();
-}
-```
-
-This doesn't look very nice but it's usable.  
-I suggest using [Scrutor Library](https://github.com/khellang/Scrutor) which allows you to use a `.Decorate<>` extension method, that looks like this:
+Our new service provider builder will change to:
 
 ```csharp
 static IServiceProvider BuildServiceProvider()
 {
     return new ServiceCollection()
-    .AddTransient<INewsBroadcaster, IntranetNewsBroadcaster>() //start by the concrete component
-    .Decorate<INewsBroadcaster, FacebookNewsBroadcasterDecorator>() //decorate your interface with the concrete decorators
-    .Decorate<INewsBroadcaster, LinkedInNewsBroadcasterDecorator>() 
-    .BuildServiceProvider();
+        .AddLogger(new LoggerConfiguration
+        {
+            Filename = "placeholder",
+            Path = "path",
+            DateFormat = "dd/MM/yyyy HH:mm:ss"
+        }).BuildServiceProvider();
 }
 ```
 
-This looks cleaner and will be easier to edit later if you need to swap the order of execution or remove one of the decorators.
+And finally, the new result is:
 
-Running our app now provides us with the follow result:
+> [17-11-2024 21:33:28] - Important message here!
 
-> News published to LinkedIn: AllPhi's upcoming Lightning talk  
-> Pretend this is a long content, please, pretty please?  
-> Posted to facebook: AllPhi's upcoming Lightning talk  
-> Pretend this is a long content, please, pretty please?  
-> News published on intranet. Title: AllPhi's upcoming Lightning talk, Content: Pretend this is a long content, please, pretty please?
+You can notice that we didn't touch any of our initial code. Neither the concrete implementation, nor the log call. We only had to extend our configuration model, and change our service builder. 
+
+For an additional task, some of our users wanted to have the ability to add a stack trace up to a configured frame number. So let's do it again, let's keep decorating our `ILogger`.
+
+As before, let's take the same steps:
+
+* Update our configuration model.
+* Update our extension.
+* Update the service provider builder.
+
+```csharp
+public int? StackFrames { get; set; }
+```
+
+```csharp
+public class StackTraceLoggerDecorator(ILogger logger, int framesNumber) : BaseLoggerDecorator(logger)
+{
+    public override async Task Log(string message)
+    {
+        var st = new StackTrace(framesNumber, false);
+        message = $"{message} - Stack Trace: {st}";
+        await base.Log(message);
+    }
+}
+```
+
+```csharp
+static IServiceProvider BuildServiceProvider()
+{
+    return new ServiceCollection()
+        .AddLogger(new LoggerConfiguration
+        {
+            Filename = "placeholder",
+            Path = "path",
+            DateFormat = "dd/MM/yyyy HH:mm:ss",
+            StackFrames = 2
+        }).BuildServiceProvider();
+}
+```
+
+You can notice that, again, we didn't need to touch any of the previously implemented code. We just had to extend what we had.
+Running our app now provides us with the following result:
+
+> [17-11-2024 21:56:14] - Important message here! - Stack Trace:    at AllPhiLogger.Decorators.StackTraceLoggerDecorator.Log(String message)
+   at Program.<Main>$(String[] args)
+   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[TStateMachine](TStateMachine& stateMachine)
+   at Program.<Main>$(String[] args)
+   at Program.<Main>(String[] args)
 
 
 ### Runtime decorations
 
-One of the advantages of the decorator pattern is the ability to add or remove decorators at runtime.  
-This can be achieved by either combining multiple patterns to create your `INewsBroadcaster` explicitly depending on the input, or by encapsulating some logic within the decorator itself to skip its own behavior without affecting other decorators or the concrete component behavior.
+One of the advantages of the decorator pattern is the ability to add or remove decorators at runtime. As demonstrated above, the decorators can be added or removed according to a certain configuration, which allows you to dynamically change the behavior of your decorated service dynamically.
 
 # Final Thoughts
 
@@ -210,12 +253,13 @@ This can be achieved by either combining multiple patterns to create your `INews
 * Applies the Open-Closed Principle.
 * Doesn't break the code that already uses the decorated type. 
 * It has a clear structured design.
+* Avoids creating large number of subclasses for every possiblity.
 
 ## Disadvantages
 
-* It can become complex with an increased number of decorators, whether to follow the order of execution (if needed), or navigating the codebase to debug.
-* Without a proper library, the current way of configuring the wrapper stack can become quite messy.
-
+* It can become complex with an increased number of decorators, whether to follow the order of execution, or navigating the codebase to debug.
+* Without a proper library, the way of configuring the wrapper stack can become quite messy.
+* Every decorator adds an additional level of wrapping, which can result in increased memory usage.
 
 ***
 
