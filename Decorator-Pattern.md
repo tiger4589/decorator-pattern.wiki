@@ -204,6 +204,28 @@ public int? StackFrames { get; set; }
 ```
 
 ```csharp
+public static IServiceCollection AddLogger(this IServiceCollection services, LoggerConfiguration configuration)
+{
+    services.AddSingleton<ILogger, Logger>((_) => new Logger(configuration));
+
+    if (!string.IsNullOrWhiteSpace(configuration.DateFormat))
+    {
+        services.Decorate<ILogger>((inner) =>
+            new TimestampLoggerDecorator(inner, configuration.DateFormat));
+    }
+
+    if (configuration.StackFrames != null)
+    {
+        services.Decorate<ILogger>((inner) =>
+            new StackTraceLoggerDecorator(inner, configuration.StackFrames.Value));
+    }
+
+    return services;
+}
+```
+
+
+```csharp
 public class StackTraceLoggerDecorator(ILogger logger, int framesNumber) : BaseLoggerDecorator(logger)
 {
     public override async Task Log(string message)
