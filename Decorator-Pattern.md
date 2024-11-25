@@ -287,4 +287,4 @@ One of the advantages of the decorator pattern is the ability to add or remove d
 
 There you have it—everything you need to know about the decorator pattern.
 
-The demo code can be found [here](https://github.com/tiger4589/decorator-pattern).
+The demo code can be found [here](https://github.com/tiger4589/design-patterns/tree/main/Structural%20Patterns/Decorator%20Pattern).
